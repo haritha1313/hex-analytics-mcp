@@ -81,3 +81,18 @@ export async function getRunStatus({ projectId, runId }) {
   const run = await hexRequest(`/projects/${encodeURIComponent(projectId)}/runs/${encodeURIComponent(runId)}`)
   return { projectId, ...runSummary(run) }
 }
+
+const TERMINAL = new Set(["COMPLETED", "ERRORED", "KILLED", "UNABLE_TO_ALLOCATE_KERNEL"])
+
+export async function runProject({ projectId, inputParams, waitSeconds = 0 }) {
+  if (!projectId) throw new HexError("invalid_input", "projectId is required.")
+  const body = inputParams && Object.keys(inputParams).length > 0 ? { inputParams } : {}
+  const started = await hexRequest(`/projects/${encodeURIComponent(projectId)}/runs`, { method: "POST", body })
+  let run = { runId: started.runId, status: "PENDING", runUrl: started.runUrl ?? null }
+  const deadline = Date.now() + Math.min(waitSeconds, 120) * 1000
+  while (!TERMINAL.has(run.status) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    run = await hexRequest(`/projects/${encodeURIComponent(projectId)}/runs/${encodeURIComponent(started.runId)}`)
+  }
+  return { projectId, projectVersion: started.projectVersion ?? null, ...runSummary(run), finished: TERMINAL.has(run.status) }
+}

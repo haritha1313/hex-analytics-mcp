@@ -2,7 +2,7 @@
 // Hex Analytics MCP server over stdio (newline-delimited JSON-RPC 2.0). No dependencies.
 import { createInterface } from "node:readline"
 
-import { getProject, getRunStatus, HexError, listProjectRuns, listProjects } from "../src/hex.js"
+import { getProject, getRunStatus, HexError, listProjectRuns, listProjects, runProject } from "../src/hex.js"
 import { VERSION } from "../src/version.js"
 
 const TOOLS = [
@@ -54,6 +54,21 @@ const TOOLS = [
       required: ["projectId", "runId"],
     },
     run: getRunStatus,
+  },
+  {
+    name: "run_project",
+    description:
+      "Run the latest published version of a Hex project (app) and optionally wait for it to finish. Returns the run ID, status, and run URL. Hex allows 20 runs a minute and 60 an hour per project.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The project's ID." },
+        inputParams: { type: "object", description: "Input values by input name. Leave out to use the app's defaults." },
+        waitSeconds: { type: "number", description: "Wait up to this many seconds (max 120) for the run to finish. Defaults to 0." },
+      },
+      required: ["projectId"],
+    },
+    run: runProject,
   },
 ]
 
