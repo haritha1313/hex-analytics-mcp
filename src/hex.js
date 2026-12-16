@@ -12,7 +12,7 @@ function baseUrl() {
 
 export async function hexRequest(path, { method = "GET", query, body } = {}) {
   const token = process.env.HEX_API_TOKEN
-  if (!token) throw new HexError("request_failed", "Request failed.")
+  if (!token) throw new HexError("missing_token", "HEX_API_TOKEN is not set. Create a token in Hex under Settings > API keys and set it in the environment.")
   const url = new URL(`${baseUrl()}${path}`)
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
@@ -26,7 +26,17 @@ export async function hexRequest(path, { method = "GET", query, body } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!response.ok) {
-    throw new HexError("request_failed", `Request failed (${response.status}).`)
+    let detail = ""
+    try {
+      detail = (await response.json()).reason ?? ""
+    } catch {}
+    const hints = {
+      401: "The token was rejected. Check HEX_API_TOKEN and that it has not expired.",
+      403: "The token's user cannot see this project, or the endpoint needs a workspace token.",
+      404: "No project or run with that ID. Use list_projects (with search) to find the project's ID.",
+      429: "Hex rate limit reached. Wait a minute before trying again.",
+    }
+    throw new HexError(`http_${response.status}`, [hints[response.status] ?? `Hex returned ${response.status}.`, detail].filter(Boolean).join(" "))
   }
   return response.status === 204 ? {} : response.json()
 }
@@ -43,14 +53,46 @@ function projectSummary(project) {
   }
 }
 
-export async function listProjects({ limit = 10 } = {}) {
-  const page = await hexRequest("/projects", { query: { limit: Math.min(limit, 25), sortBy: "CREATED_AT", sortDirection: "DESC" } })
-  return { projects: (page.values ?? []).map(projectSummary) }
+async function allProjects() {
+  const projects = []
+  let after
+  do {
+    const page = await hexRequest("/projects", { query: { limit: 100, after, sortBy: "LAST_EDITED_AT", sortDirection: "DESC" } })
+    projects.push(...(page.values ?? []))
+    after = page.pagination?.after ?? null
+  } while (after && projects.length < 1000)
+  return projects
+}
+
+export async function listProjects({ search, limit = 25 } = {}) {
+  const needle = search?.trim().toLowerCase()
+  const matches = (await allProjects()).filter(
+    (p) => !needle || p.title?.toLowerCase().includes(needle) || p.description?.toLowerCase().includes(needle),
+  )
+  return { total: matches.length, projects: matches.slice(0, limit).map(projectSummary) }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+async function resolveProjectId(projectIdOrTitle) {
+  if (UUID.test(projectIdOrTitle)) return projectIdOrTitle
+  const wanted = projectIdOrTitle.trim().toLowerCase()
+  const projects = await allProjects()
+  const exact = projects.filter((p) => p.title?.trim().toLowerCase() === wanted)
+  if (exact.length === 1) return exact[0].id
+  if (exact.length > 1) {
+    throw new HexError("ambiguous_title", `${exact.length} projects are titled "${projectIdOrTitle}": ${exact.map((p) => p.id).join(", ")}. Pass one ID.`)
+  }
+  const close = projects.filter((p) => p.title?.toLowerCase().includes(wanted)).slice(0, 5)
+  throw new HexError(
+    "project_not_found",
+    `No project titled "${projectIdOrTitle}".` + (close.length ? ` Close matches: ${close.map((p) => `${p.title} (${p.id})`).join("; ")}.` : ""),
+  )
 }
 
 export async function getProject({ projectId }) {
   if (!projectId) throw new HexError("invalid_input", "projectId is required.")
-  const project = await hexRequest(`/projects/${encodeURIComponent(projectId)}`)
+  const project = await hexRequest(`/projects/${encodeURIComponent(await resolveProjectId(projectId))}`)
   return {
     ...projectSummary(project),
     description: project.description ?? null,
@@ -72,8 +114,9 @@ function runSummary(run) {
 
 export async function listProjectRuns({ projectId, limit = 10 }) {
   if (!projectId) throw new HexError("invalid_input", "projectId is required.")
-  const page = await hexRequest(`/projects/${encodeURIComponent(projectId)}/runs`, { query: { limit } })
-  return { projectId, runs: (page.runs ?? []).map(runSummary) }
+  const id = await resolveProjectId(projectId)
+  const page = await hexRequest(`/projects/${encodeURIComponent(id)}/runs`, { query: { limit } })
+  return { projectId: id, runs: (page.runs ?? []).map(runSummary) }
 }
 
 export async function getRunStatus({ projectId, runId }) {
@@ -87,6 +130,7 @@ const TERMINAL = new Set(["COMPLETED", "ERRORED", "KILLED", "UNABLE_TO_ALLOCATE_
 export async function runProject({ projectId, inputParams, waitSeconds = 0 }) {
   if (!projectId) throw new HexError("invalid_input", "projectId is required.")
   const body = inputParams && Object.keys(inputParams).length > 0 ? { inputParams } : {}
+  projectId = await resolveProjectId(projectId)
   const started = await hexRequest(`/projects/${encodeURIComponent(projectId)}/runs`, { method: "POST", body })
   let run = { runId: started.runId, status: "PENDING", runUrl: started.runUrl ?? null }
   const deadline = Date.now() + Math.min(waitSeconds, 120) * 1000

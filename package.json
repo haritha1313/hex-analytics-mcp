@@ -1,6 +1,6 @@
 {
   "name": "hex-analytics-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A small MCP server over the Hex public API: find projects and check their runs",
   "type": "module",
   "bin": {
