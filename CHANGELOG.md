@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- New `get_last_successful_run` tool: when did a project last run without errors, and how many runs have happened since.
+- `list_project_runs` takes a `status` filter, for example only `ERRORED` runs.
+
 ## 1.2.0
 
 - Fix: `get_project` said it accepted a title but only worked with an ID. It now resolves an exact title, and lists close matches when there is none.

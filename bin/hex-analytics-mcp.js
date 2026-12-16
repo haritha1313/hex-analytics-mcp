@@ -2,7 +2,7 @@
 // Hex Analytics MCP server over stdio (newline-delimited JSON-RPC 2.0). No dependencies.
 import { createInterface } from "node:readline"
 
-import { getProject, getRunStatus, HexError, listProjectRuns, listProjects, runProject } from "../src/hex.js"
+import { getLastSuccessfulRun, getProject, getRunStatus, HexError, listProjectRuns, listProjects, runProject } from "../src/hex.js"
 import { VERSION } from "../src/version.js"
 
 const TOOLS = [
@@ -38,10 +38,27 @@ const TOOLS = [
       properties: {
         projectId: { type: "string", description: "The project's ID or exact title." },
         limit: { type: "number", description: "How many runs to return. Defaults to 10." },
+        status: {
+          type: "string",
+          description: "Only return runs with this status: PENDING, RUNNING, COMPLETED, ERRORED, KILLED, or UNABLE_TO_ALLOCATE_KERNEL.",
+        },
       },
       required: ["projectId"],
     },
     run: listProjectRuns,
+  },
+  {
+    name: "get_last_successful_run",
+    description:
+      "Find the most recent run of a Hex project that completed successfully, and how many runs have happened since then. Use it to check when a report last refreshed cleanly.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The project's ID or exact title." },
+      },
+      required: ["projectId"],
+    },
+    run: getLastSuccessfulRun,
   },
   {
     name: "get_run_status",
