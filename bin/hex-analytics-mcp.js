@@ -8,11 +8,12 @@ import { VERSION } from "../src/version.js"
 const TOOLS = [
   {
     name: "list_projects",
-    description: "List projects in the Hex workspace, newest first.",
+    description: "List or search projects in the Hex workspace, most recently edited first. Reads every page, so search finds older projects too.",
     inputSchema: {
       type: "object",
       properties: {
-        limit: { type: "number", description: "How many projects to return. Defaults to 10." },
+        search: { type: "string", description: "Words to find in the project title or description, case-insensitive." },
+        limit: { type: "number", description: "How many projects to return. Defaults to 25." },
       },
     },
     run: listProjects,
@@ -35,7 +36,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        projectId: { type: "string", description: "The project's ID." },
+        projectId: { type: "string", description: "The project's ID or exact title." },
         limit: { type: "number", description: "How many runs to return. Defaults to 10." },
       },
       required: ["projectId"],
@@ -62,7 +63,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        projectId: { type: "string", description: "The project's ID." },
+        projectId: { type: "string", description: "The project's ID or exact title." },
         inputParams: { type: "object", description: "Input values by input name. Leave out to use the app's defaults." },
         waitSeconds: { type: "number", description: "Wait up to this many seconds (max 120) for the run to finish. Defaults to 0." },
       },
