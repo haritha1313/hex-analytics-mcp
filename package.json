@@ -1,0 +1,20 @@
+{
+  "name": "hex-analytics-mcp",
+  "version": "1.0.0",
+  "description": "A small MCP server over the Hex public API: find projects and check their runs",
+  "type": "module",
+  "bin": {
+    "hex-analytics-mcp": "bin/hex-analytics-mcp.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
