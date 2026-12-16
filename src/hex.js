@@ -112,11 +112,35 @@ function runSummary(run) {
   }
 }
 
-export async function listProjectRuns({ projectId, limit = 10 }) {
+const RUN_STATUSES = ["PENDING", "RUNNING", "COMPLETED", "ERRORED", "KILLED", "UNABLE_TO_ALLOCATE_KERNEL"]
+
+async function recentRuns(id) {
+  const page = await hexRequest(`/projects/${encodeURIComponent(id)}/runs`, { query: { limit: 100 } })
+  return (page.runs ?? []).map(runSummary)
+}
+
+export async function listProjectRuns({ projectId, limit = 10, status }) {
+  if (!projectId) throw new HexError("invalid_input", "projectId is required.")
+  const wanted = status?.toUpperCase()
+  if (wanted && !RUN_STATUSES.includes(wanted)) {
+    throw new HexError("invalid_input", `status must be one of ${RUN_STATUSES.join(", ")}.`)
+  }
+  const id = await resolveProjectId(projectId)
+  const runs = (await recentRuns(id)).filter((r) => !wanted || r.status === wanted)
+  return { projectId: id, status: wanted ?? null, runs: runs.slice(0, limit) }
+}
+
+export async function getLastSuccessfulRun({ projectId }) {
   if (!projectId) throw new HexError("invalid_input", "projectId is required.")
   const id = await resolveProjectId(projectId)
-  const page = await hexRequest(`/projects/${encodeURIComponent(id)}/runs`, { query: { limit } })
-  return { projectId: id, runs: (page.runs ?? []).map(runSummary) }
+  const runs = await recentRuns(id)
+  const last = runs.find((r) => r.status === "COMPLETED") ?? null
+  return {
+    projectId: id,
+    lastSuccessfulRun: last,
+    runsSinceLastSuccess: last ? runs.indexOf(last) : runs.length,
+    message: last ? null : "No completed run in the last 100 runs of this project.",
+  }
 }
 
 export async function getRunStatus({ projectId, runId }) {
