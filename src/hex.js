@@ -114,9 +114,15 @@ function runSummary(run) {
 
 const RUN_STATUSES = ["PENDING", "RUNNING", "COMPLETED", "ERRORED", "KILLED", "UNABLE_TO_ALLOCATE_KERNEL"]
 
+// Newest first. The Hex API does not promise an order, so both run tools sort the same way.
+function runTime(r) {
+  const t = Date.parse(r.startTime ?? r.endTime ?? "")
+  return Number.isNaN(t) ? -Infinity : t
+}
+
 async function recentRuns(id) {
   const page = await hexRequest(`/projects/${encodeURIComponent(id)}/runs`, { query: { limit: 100 } })
-  return (page.runs ?? []).map(runSummary)
+  return (page.runs ?? []).map(runSummary).sort((a, b) => runTime(b) - runTime(a))
 }
 
 export async function listProjectRuns({ projectId, limit = 10, status }) {
