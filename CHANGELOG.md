@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Fix: `get_last_successful_run` could return an older run when the Hex API listed runs out of order. Runs are now sorted newest first, so it agrees with `list_project_runs`, and the count of later runs is correct.
+
 ## 1.3.0
 
 - New `get_last_successful_run` tool: when did a project last run without errors, and how many runs have happened since.
