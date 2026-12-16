@@ -24,4 +24,5 @@ test("lists its tools", async () => {
   ])
   assert.equal(init.result.serverInfo.name, "hex-analytics")
   assert.ok(list.result.tools.some((t) => t.name === "list_projects"))
+  assert.ok(list.result.tools.some((t) => t.name === "run_project"))
 })
